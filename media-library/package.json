@@ -1,0 +1,16 @@
+{
+  "name": "marquee-media-library",
+  "version": "1.0.0",
+  "description": "A Netflix-style library and player for your local movies and series",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/parser.test.js test/library.test.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "license": "MIT",
+  "private": true
+}

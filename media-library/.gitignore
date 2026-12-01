@@ -1,0 +1,4 @@
+# Your settings, library index, watch progress and image cache
+data/
+node_modules/
+demo-media/

@@ -1,5 +1,7 @@
 # English Quiz (Android): student app + teacher app
 
+> This repository also contains **Marquee**, a Netflix-style library and player for your own movies and series: see [media-library/](media-library/README.md).
+
 Two Android apps for testing 2nd-year Baccalaureate (2BAC) students on the ten units of the
 *Stairway to English* booklet (based on *Ticket 2 English*). They cover **vocabulary, grammar and functions**.
 
