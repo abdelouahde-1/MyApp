@@ -19,6 +19,8 @@ jobs:
         run: ./gradlew --no-daemon testStudentDebugUnitTest testTeacherDebugUnitTest
       - name: Build both apps
         run: ./gradlew --no-daemon assembleStudentDebug assembleTeacherDebug
+      - name: Test and build the My Marks app
+        run: ./gradlew --no-daemon :gradebook:testDebugUnitTest :gradebook:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: english-quiz-student-apk
@@ -27,3 +29,7 @@ jobs:
         with:
           name: english-quiz-teacher-apk
           path: app/build/outputs/apk/teacher/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: my-marks-apk
+          path: gradebook/build/outputs/apk/debug/*.apk

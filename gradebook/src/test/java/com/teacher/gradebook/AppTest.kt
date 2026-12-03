@@ -1,0 +1,128 @@
+package com.teacher.gradebook
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.lifecycle.ViewModelProvider
+import com.teacher.gradebook.ui.GradebookViewModel
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.teacher.gradebook.data.Classroom
+import com.teacher.gradebook.data.Gradebook
+import com.teacher.gradebook.data.GradebookStore
+import com.teacher.gradebook.data.Student
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+private fun dataFile() = File(ApplicationProvider.getApplicationContext<android.app.Application>().filesDir, "gradebook.json")
+
+/** The main flow: classes, marks, the exam list, saving. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [33], qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class AppTest {
+    @get:Rule(order = 0) val clean = object : ExternalResource() { override fun before() { dataFile().delete() } }
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    @Test fun teacherFlow() {
+        // Typing inside a dialog never goes idle under Robolectric (the cursor blinks on the dialog's own clock),
+        // so names typed in dialogs go straight to the ViewModel; everything else goes through the screen.
+        val vm = ViewModelProvider(rule.activity)[GradebookViewModel::class.java]
+        val firstId = vm.book.value.classes.first().id
+        rule.runOnUiThread {
+            vm.renameClass(firstId, "2BAC SH 1")
+            vm.addStudents(firstId, "Amine Alaoui\nHiba Bennani\n\nYoussef El Idrissi\nSara Tazi\nOmar Chraibi\n")
+        }
+
+        rule.onNodeWithText("2BAC SH 1").performClick()
+        rule.onNodeWithText("Semester 1 · Test 1").assertExists()
+
+        // Marks for Semester 1 · Test 1.
+        listOf("Amine Alaoui" to "15.5", "Hiba Bennani" to "18", "Youssef El Idrissi" to "9", "Sara Tazi" to "12,25")
+            .forEach { (n, m) -> rule.onNodeWithTag("mark-$n").performTextInput(m) }
+        rule.onNodeWithText("3/4").assertExists() // passed
+
+        // Another exam from the drop-down list.
+        rule.onNodeWithTag("examPicker").performClick()
+        rule.onAllNodesWithText("Test 2")[0].performClick()
+        rule.onNodeWithText("Semester 1 · Test 2").assertExists()
+        rule.onNodeWithTag("mark-Amine Alaoui").performTextInput("17")
+        rule.onNodeWithTag("mark-Hiba Bennani").performTextInput("2")
+        rule.onNodeWithTag("mark-Hiba Bennani").performTextInput("5") // 25 is over 20: nothing is kept
+        rule.onNodeWithText("0/1").assertDoesNotExist()
+        rule.onNodeWithText("1/1").assertExists()
+
+        // Dialog actions (Robolectric can't drive dialogs reliably).
+        val sara = vm.book.value.classes.first().students.first { it.name == "Sara Tazi" }
+        val amine = vm.book.value.classes.first().students.first { it.name == "Amine Alaoui" }
+        assertEquals(16.25, amine.semesterAverage(1)!!, 1e-9)
+        rule.runOnUiThread { vm.deleteStudent(firstId, sara.id) }
+        rule.onNodeWithText("Sara Tazi").assertDoesNotExist()
+
+        // Sort by best mark.
+        rule.onNodeWithText("Best marks").performClick()
+
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("4 classes · 4 students").assertExists()
+
+        rule.waitForIdle()
+        Thread.sleep(300)
+        val saved = dataFile().readText()
+        assertTrue(saved, saved.contains("2BAC SH 1") && saved.contains("15.5") && saved.contains("17.0"))
+        assertTrue(saved, !saved.contains("25.0") && !saved.contains("Sara"))
+    }
+}
+
+/** Screenshots with sample data, for the README. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [33], qualifiers = RobolectricDeviceQualifiers.Pixel7)
+class ScreenshotTest {
+    @get:Rule(order = 0) val sample = object : ExternalResource() {
+        override fun before() {
+            val names = listOf("Amine Alaoui", "Hiba Bennani", "Youssef El Idrissi", "Sara Tazi", "Omar Chraibi", "Salma Berrada", "Mehdi Fassi", "Imane Ouazzani")
+            val marks = listOf(
+                listOf(15.5, 14.0, 16.0, 17.0, null, null), listOf(18.0, 17.5, 19.0, 18.0, null, null),
+                listOf(9.0, 11.0, 8.5, 10.0, null, null), listOf(12.25, 13.0, 12.0, 14.0, null, null),
+                listOf(7.5, 9.0, 10.5, 11.0, null, null), listOf(16.0, 15.0, 17.25, 15.5, null, null),
+                listOf(11.0, 10.0, 9.5, 12.0, null, null), listOf(13.5, 14.5, 15.0, 16.0, null, null),
+            )
+            val first = Classroom(name = "2BAC SH 1", colorIndex = 0, students = names.mapIndexed { i, n -> Student(name = n, marks = marks[i]) })
+            GradebookStore(dataFile()).save(Gradebook(listOf(
+                first,
+                Classroom(name = "2BAC SH 2", colorIndex = 1, students = first.students.map { s -> s.copy(id = s.id + "b", marks = s.marks.map { m -> m?.let { minOf(20.0, it + 1.5) } }) }),
+                Classroom(name = "2BAC SE 1", colorIndex = 2, students = first.students.take(6).map { s -> s.copy(id = s.id + "c", marks = s.marks.map { m -> m?.let { maxOf(0.0, it - 2) } }) }),
+                Classroom(name = "1BAC L 3", colorIndex = 3),
+            )))
+        }
+    }
+    @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun shot(name: String) {
+        rule.waitForIdle()
+        captureScreenRoboImage("build/outputs/roborazzi/$name.png")
+    }
+
+    @Test fun screens() {
+        shot("1-classes")
+        rule.onNodeWithText("2BAC SH 1").performClick()
+        shot("2-class")
+        rule.onNodeWithTag("examPicker").performClick()
+        shot("3-exam-list")
+        rule.onAllNodesWithText("Test 2")[0].performClick()
+        rule.onNodeWithText("Best marks").performClick()
+        shot("4-class-test2-sorted")
+    }
+}

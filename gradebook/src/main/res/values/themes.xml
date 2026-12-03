@@ -1,0 +1,7 @@
+<resources>
+    <color name="ic_launcher_background">#4F46E5</color>
+    <style name="Theme.Gradebook" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5F6FB</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>

@@ -1,0 +1,85 @@
+package com.teacher.gradebook.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.teacher.gradebook.data.PASS_MARK
+
+private val Light = lightColorScheme(
+    primary = Color(0xFF4F46E5),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE0E7FF),
+    onPrimaryContainer = Color(0xFF1E1B4B),
+    secondary = Color(0xFF0EA5A4),
+    secondaryContainer = Color(0xFFCCFBF1),
+    background = Color(0xFFF5F6FB),
+    surface = Color(0xFFF5F6FB),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color(0xFFEEF0F8),
+    surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Color(0xFFE6E8F2),
+    onSurface = Color(0xFF151827),
+    onSurfaceVariant = Color(0xFF5B6075),
+    outline = Color(0xFFC3C7D6),
+    outlineVariant = Color(0xFFE1E4EE),
+    error = Color(0xFFDC2626),
+)
+
+private val Dark = darkColorScheme(
+    primary = Color(0xFFA5B4FC),
+    onPrimary = Color(0xFF1E1B4B),
+    primaryContainer = Color(0xFF3730A3),
+    secondary = Color(0xFF5EEAD4),
+    background = Color(0xFF0F1220),
+    surface = Color(0xFF0F1220),
+    surfaceContainerLowest = Color(0xFF181C2E),
+    surfaceContainerLow = Color(0xFF181C2E),
+    surfaceContainer = Color(0xFF1D2236),
+    surfaceContainerHigh = Color(0xFF22283E),
+    surfaceContainerHighest = Color(0xFF2A3049),
+)
+
+@Composable
+fun GradebookTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        shapes = Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(16.dp),
+            large = RoundedCornerShape(24.dp),
+        ),
+        content = content,
+    )
+}
+
+/** Gradient pairs used for the class cards. */
+private val classGradients = listOf(
+    Color(0xFF6366F1) to Color(0xFF8B5CF6),
+    Color(0xFF0EA5A4) to Color(0xFF22C55E),
+    Color(0xFFF97316) to Color(0xFFEF4444),
+    Color(0xFF0EA5E9) to Color(0xFF6366F1),
+    Color(0xFFEC4899) to Color(0xFFF43F5E),
+    Color(0xFFEAB308) to Color(0xFFF97316),
+    Color(0xFF14B8A6) to Color(0xFF0EA5E9),
+    Color(0xFF8B5CF6) to Color(0xFFEC4899),
+)
+
+fun classColor(index: Int) = classGradients[index.mod(classGradients.size)].first
+fun classBrush(index: Int) = classGradients[index.mod(classGradients.size)].let { Brush.linearGradient(listOf(it.first, it.second)) }
+
+/** Red below 10, orange to 12, blue to 16, green from 16. */
+fun markColor(mark: Double?): Color = when {
+    mark == null -> Color(0xFF9CA3AF)
+    mark < PASS_MARK -> Color(0xFFDC2626)
+    mark < 12 -> Color(0xFFEA8A0C)
+    mark < 16 -> Color(0xFF2563EB)
+    else -> Color(0xFF16A34A)
+}
