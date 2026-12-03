@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +94,7 @@ fun ClassScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var addingStudents by remember { mutableStateOf(false) }
+    var addingStudents by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Student?>(null) }
     var sort by remember { mutableStateOf(Sort.LIST) }
 
@@ -397,41 +398,6 @@ fun MarkField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
         shape = MaterialTheme.shapes.small,
         modifier = modifier,
-    )
-}
-
-@Composable
-private fun AddStudentsDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    val count = text.lines().count { it.isNotBlank() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add students") },
-        text = {
-            Column {
-                Text(
-                    "One name per line: you can add the whole class at once.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("Student names") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                    minLines = 4,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth().testTag("studentNames"),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAdd(text) }, enabled = count > 0) {
-                Text(if (count <= 1) "Add" else "Add $count")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
 

@@ -216,8 +216,9 @@ fun NameDialog(
 /** Coloured circle with a person's initials. */
 @Composable
 fun Initials(name: String, color: Color, modifier: Modifier = Modifier) {
+    // For Arabic names, skip the article "ال" (العلوي → ع).
     val initials = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
-        .joinToString("") { it.first().uppercase() }
+        .joinToString("") { w -> (if (w.startsWith("ال") && w.length > 3) w[2] else w.first()).uppercase() }
     Box(
         modifier.size(40.dp).clip(CircleShape).background(color.copy(alpha = 0.15f)),
         contentAlignment = Alignment.Center,

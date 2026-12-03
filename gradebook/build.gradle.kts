@@ -14,8 +14,10 @@ android {
         applicationId = "com.teacher.gradebook"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+        // Phones only: keeps the text-recognition libraries small.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     buildTypes {
@@ -34,6 +36,9 @@ android {
     buildFeatures {
         compose = true
     }
+    androidResources {
+        noCompress += "traineddata"
+    }
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -50,6 +55,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    // Tesseract text recognition (reads Arabic, which ML Kit can't).
+    implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android-openmp:4.8.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.15.1")

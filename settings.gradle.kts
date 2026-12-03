@@ -10,6 +10,8 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Tesseract (text recognition) for the My Marks app is only published there.
+        maven("https://jitpack.io") { content { includeGroupByRegex("com\\.github\\.adaptech-cz.*") } }
     }
 }
 rootProject.name = "EnglishLessonQuiz"
