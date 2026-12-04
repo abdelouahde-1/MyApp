@@ -17,3 +17,4 @@ dependencyResolutionManagement {
 rootProject.name = "EnglishLessonQuiz"
 include(":app")
 include(":gradebook")
+include(":lessons")
