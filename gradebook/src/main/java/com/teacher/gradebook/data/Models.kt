@@ -4,31 +4,40 @@ import kotlinx.serialization.Serializable
 import java.util.Locale
 import java.util.UUID
 
-/** The six exams of the year: three tests in each semester. Indexes 0–5. */
-object Exams {
-    const val COUNT = 6
-    const val PER_SEMESTER = 3
-    fun semester(index: Int) = index / PER_SEMESTER + 1
-    fun test(index: Int) = index % PER_SEMESTER + 1
-    fun label(index: Int) = "Semester ${semester(index)} · Test ${test(index)}"
-    fun short(index: Int) = "S${semester(index)} T${test(index)}"
-    fun ofSemester(semester: Int) = ((semester - 1) * PER_SEMESTER) until (semester * PER_SEMESTER)
-}
-
 const val MAX_MARK = 20.0
 const val PASS_MARK = 10.0
+
+/** One test of a semester. The list of tests is the same for every class. */
+@Serializable
+data class Exam(
+    val id: String = UUID.randomUUID().toString(),
+    val semester: Int,
+    val name: String,
+) {
+    val label get() = "Semester $semester · $name"
+    val short get() = "S$semester · $name"
+}
+
+object Exams {
+    /** Three tests per semester to start with. These ids are also the slots of the first app version. */
+    fun defaults() = (1..2).flatMap { s -> (1..3).map { t -> Exam("s${s}t$t", s, "Test $t") } }
+}
 
 @Serializable
 data class Student(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    /** One entry per exam (see [Exams]); null means "no mark yet". */
-    val marks: List<Double?> = List(Exams.COUNT) { null },
+    /** Mark per exam id. A missing key means "no mark yet". */
+    val scores: Map<String, Double> = emptyMap(),
+    /** Only in files from the first version (six fixed slots); moved to [scores] on load. */
+    val marks: List<Double?> = emptyList(),
 ) {
-    fun mark(exam: Int): Double? = marks.getOrNull(exam)
-    fun semesterAverage(semester: Int): Double? = average(Exams.ofSemester(semester).map { mark(it) })
+    fun mark(examId: String): Double? = scores[examId]
+    fun semesterAverage(exams: List<Exam>, semester: Int): Double? =
+        average(exams.filter { it.semester == semester }.map { mark(it.id) })
     /** Average of the two semester averages (or the only one there is). */
-    fun yearAverage(): Double? = average(listOf(semesterAverage(1), semesterAverage(2)))
+    fun yearAverage(exams: List<Exam>): Double? =
+        average(listOf(semesterAverage(exams, 1), semesterAverage(exams, 2)))
 }
 
 @Serializable
@@ -38,23 +47,39 @@ data class Classroom(
     val colorIndex: Int = 0,
     val students: List<Student> = emptyList(),
 ) {
-    fun marksFor(exam: Int) = students.mapNotNull { it.mark(exam) }
-    fun average(exam: Int) = average(marksFor(exam))
-    fun semesterAverage(semester: Int) = average(students.map { it.semesterAverage(semester) })
+    fun marksFor(examId: String) = students.mapNotNull { it.mark(examId) }
+    fun average(examId: String) = average(marksFor(examId))
+    fun semesterAverage(exams: List<Exam>, semester: Int) = average(students.map { it.semesterAverage(exams, semester) })
 }
 
 @Serializable
-data class Gradebook(val classes: List<Classroom> = emptyList()) {
+data class Gradebook(
+    val classes: List<Classroom> = emptyList(),
+    val exams: List<Exam> = Exams.defaults(),
+) {
     companion object {
         fun default() = Gradebook(List(4) { Classroom(name = "Class ${it + 1}", colorIndex = it) })
     }
 
-    /** Makes sure every student has exactly one slot per exam (older or hand-edited files). */
-    fun normalized() = copy(classes = classes.map { c ->
-        c.copy(students = c.students.map { s ->
-            if (s.marks.size == Exams.COUNT) s else s.copy(marks = List(Exams.COUNT) { s.marks.getOrNull(it) })
-        })
-    })
+    fun examsOf(semester: Int) = exams.filter { it.semester == semester }
+
+    /** Moves marks saved by the first version (a list of six) to [Student.scores]. */
+    fun normalized(): Gradebook {
+        val oldIds = Exams.defaults().map { it.id }
+        return copy(
+            exams = exams.ifEmpty { Exams.defaults() },
+            classes = classes.map { c ->
+                c.copy(students = c.students.map { s ->
+                    if (s.marks.isEmpty()) s
+                    else s.copy(
+                        scores = s.scores + s.marks.withIndex()
+                            .mapNotNull { (i, m) -> if (m != null && i < oldIds.size) oldIds[i] to m else null },
+                        marks = emptyList(),
+                    )
+                })
+            },
+        )
+    }
 }
 
 fun average(values: List<Double?>): Double? {
@@ -82,19 +107,4 @@ fun parseMark(text: String): MarkInput {
     if (t.isEmpty()) return MarkInput.Blank
     val v = t.toDoubleOrNull() ?: return MarkInput.Invalid
     return if (v in 0.0..MAX_MARK && !t.startsWith("+")) MarkInput.Valid(v) else MarkInput.Invalid
-}
-
-/** A class as CSV (opens in Excel / Google Sheets). */
-fun Classroom.toCsv(): String {
-    fun cell(s: String) = if (s.any { it == ',' || it == '"' || it == '\n' }) "\"" + s.replace("\"", "\"\"") + "\"" else s
-    val header = listOf("Student") +
-        Exams.ofSemester(1).map { Exams.short(it) } + "S1 average" +
-        Exams.ofSemester(2).map { Exams.short(it) } + "S2 average" + "Year average"
-    val rows = students.map { s ->
-        listOf(cell(s.name)) +
-            Exams.ofSemester(1).map { formatMark(s.mark(it)) } + formatMark(s.semesterAverage(1)) +
-            Exams.ofSemester(2).map { formatMark(s.mark(it)) } + formatMark(s.semesterAverage(2)) +
-            formatMark(s.yearAverage())
-    }
-    return (listOf(header) + rows).joinToString("\n") { it.joinToString(",") }
 }

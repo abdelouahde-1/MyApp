@@ -106,7 +106,7 @@ fun AddStudentsDialog(onDismiss: () -> Unit, onAdd: (String) -> Unit) {
                         onClick = {
                             val dir = File(context.cacheDir, "photos").apply { mkdirs() }
                             val uri = FileProvider.getUriForFile(
-                                context, "${context.packageName}.photos", File(dir, "list-${System.currentTimeMillis()}.jpg"),
+                                context, "${context.packageName}.files", File(dir, "list-${System.currentTimeMillis()}.jpg"),
                             )
                             cameraUri = uri
                             camera.launch(uri)

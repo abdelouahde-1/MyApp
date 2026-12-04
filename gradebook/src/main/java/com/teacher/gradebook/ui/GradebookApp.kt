@@ -9,7 +9,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -21,7 +20,8 @@ fun GradebookApp(vm: GradebookViewModel = viewModel()) {
     val book by vm.book.collectAsStateWithLifecycle()
     var openClassId by rememberSaveable { mutableStateOf<String?>(null) }
     // The chosen exam stays the same when you move between classes.
-    var exam by rememberSaveable { mutableIntStateOf(0) }
+    var examId by rememberSaveable { mutableStateOf("") }
+    val exam = book.exams.firstOrNull { it.id == examId } ?: book.exams.first()
 
     val open = book.classes.firstOrNull { it.id == openClassId }
     BackHandler(enabled = open != null) { openClassId = null }
@@ -38,7 +38,7 @@ fun GradebookApp(vm: GradebookViewModel = viewModel()) {
         if (cls == null) {
             ClassesScreen(book, exam, vm, onOpen = { openClassId = it })
         } else {
-            ClassScreen(cls, exam, onExamChange = { exam = it }, vm, onBack = { openClassId = null })
+            ClassScreen(cls, book.exams, exam, onExamChange = { examId = it }, vm, onBack = { openClassId = null })
         }
     }
 }

@@ -4,7 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.teacher.gradebook.data.Classroom
-import com.teacher.gradebook.data.Exams
+import com.teacher.gradebook.data.Exam
 import com.teacher.gradebook.data.Gradebook
 import com.teacher.gradebook.data.GradebookStore
 import com.teacher.gradebook.data.Student
@@ -47,12 +47,37 @@ class GradebookViewModel(app: Application) : AndroidViewModel(app) {
         c.copy(students = c.students + names.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { Student(name = it) })
     }
 
-    fun setMark(classId: String, studentId: String, exam: Int, mark: Double?) =
-        changeStudent(classId, studentId) { s -> s.copy(marks = s.marks.toMutableList().also { it[exam] = mark }) }
+    fun setMark(classId: String, studentId: String, examId: String, mark: Double?) =
+        changeStudent(classId, studentId) { s -> s.copy(scores = if (mark == null) s.scores - examId else s.scores + (examId to mark)) }
 
-    fun updateStudent(classId: String, studentId: String, name: String, marks: List<Double?>) =
-        changeStudent(classId, studentId) { it.copy(name = name.trim(), marks = marks.take(Exams.COUNT)) }
+    fun updateStudent(classId: String, studentId: String, name: String, scores: Map<String, Double>) =
+        changeStudent(classId, studentId) { it.copy(name = name.trim(), scores = scores) }
 
     fun deleteStudent(classId: String, studentId: String) =
         changeClass(classId) { c -> c.copy(students = c.students.filterNot { it.id == studentId }) }
+
+    /** Adds "Test N" (the next free number) to a semester, for every class. Returns its id. */
+    fun addExam(semester: Int): String {
+        val names = book.value.examsOf(semester).map { it.name }.toSet()
+        val n = generateSequence(book.value.examsOf(semester).size + 1) { it + 1 }.first { "Test $it" !in names }
+        val exam = Exam(semester = semester, name = "Test $n")
+        change { b ->
+            // Keep the tests of a semester together, in order.
+            val last = b.exams.indexOfLast { it.semester <= semester }
+            b.copy(exams = b.exams.toMutableList().apply { add(last + 1, exam) })
+        }
+        return exam.id
+    }
+
+    fun renameExam(examId: String, name: String) =
+        change { b -> b.copy(exams = b.exams.map { if (it.id == examId) it.copy(name = name.trim()) else it }) }
+
+    /** Removes a test and its marks in every class. The last remaining test can't be removed. */
+    fun deleteExam(examId: String) = change { b ->
+        if (b.exams.size <= 1) b
+        else b.copy(
+            exams = b.exams.filterNot { it.id == examId },
+            classes = b.classes.map { c -> c.copy(students = c.students.map { s -> s.copy(scores = s.scores - examId) }) },
+        )
+    }
 }

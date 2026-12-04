@@ -52,6 +52,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -71,13 +72,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.teacher.gradebook.data.Classroom
-import com.teacher.gradebook.data.Exams
+import com.teacher.gradebook.data.Exam
 import com.teacher.gradebook.data.MarkInput
 import com.teacher.gradebook.data.PASS_MARK
 import com.teacher.gradebook.data.Student
 import com.teacher.gradebook.data.formatMark
 import com.teacher.gradebook.data.parseMark
-import com.teacher.gradebook.data.toCsv
 
 private enum class Sort(val label: String) { LIST("List order"), NAME("A–Z"), MARK("Best marks") }
 
@@ -85,8 +85,9 @@ private enum class Sort(val label: String) { LIST("List order"), NAME("A–Z"), 
 @Composable
 fun ClassScreen(
     cls: Classroom,
-    exam: Int,
-    onExamChange: (Int) -> Unit,
+    exams: List<Exam>,
+    exam: Exam,
+    onExamChange: (String) -> Unit,
     vm: GradebookViewModel,
     onBack: () -> Unit,
 ) {
@@ -97,6 +98,8 @@ fun ClassScreen(
     var addingStudents by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Student?>(null) }
     var sort by remember { mutableStateOf(Sort.LIST) }
+    var exporting by rememberSaveable { mutableStateOf(false) }
+    var managingTests by rememberSaveable { mutableStateOf(false) }
 
     // The order is only worked out again when the sort, the exam or the list of students changes,
     // so rows don't jump around while you type a mark.
@@ -105,7 +108,7 @@ fun ClassScreen(
         when (sort) {
             Sort.LIST -> cls.students
             Sort.NAME -> cls.students.sortedBy { it.name.lowercase() }
-            Sort.MARK -> cls.students.sortedByDescending { it.mark(exam) ?: -1.0 }
+            Sort.MARK -> cls.students.sortedByDescending { it.mark(exam.id) ?: -1.0 }
         }.map { it.id }
     }
     val byId = cls.students.associateBy { it.id }
@@ -124,17 +127,14 @@ fun ClassScreen(
                     IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Share marks (CSV)") },
+                            text = { Text("Export to Excel") },
                             leadingIcon = { Icon(Icons.Default.Share, null) },
-                            onClick = {
-                                menu = false
-                                val send = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "${cls.name} – marks")
-                                    putExtra(Intent.EXTRA_TEXT, cls.toCsv())
-                                }
-                                context.startActivity(Intent.createChooser(send, "Share ${cls.name}"))
-                            },
+                            onClick = { menu = false; exporting = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Tests: add, rename, delete") },
+                            leadingIcon = { Icon(Icons.Default.Edit, null) },
+                            onClick = { menu = false; managingTests = true },
                         )
                         DropdownMenuItem(
                             text = { Text("Delete class") },
@@ -164,7 +164,7 @@ fun ClassScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
         ) {
-            ExamPicker(exam, onExamChange)
+            ExamPicker(exams, exam, onExamChange, onAdd = { onExamChange(vm.addExam(it)) })
             Spacer(Modifier.height(12.dp))
             StatsCard(cls, exam)
             Spacer(Modifier.height(12.dp))
@@ -186,10 +186,11 @@ fun ClassScreen(
                         StudentRow(
                             number = cls.students.indexOf(s) + 1,
                             student = s,
+                            exams = exams,
                             exam = exam,
                             accent = accent,
                             onOpen = { editing = s },
-                            onMark = { vm.setMark(cls.id, s.id, exam, it) },
+                            onMark = { vm.setMark(cls.id, s.id, exam.id, it) },
                         )
                     }
                 }
@@ -225,20 +226,27 @@ fun ClassScreen(
     editing?.let { s ->
         StudentDialog(
             student = byId[s.id] ?: s,
+            exams = exams,
             onDismiss = { editing = null },
-            onSave = { name, marks -> vm.updateStudent(cls.id, s.id, name, marks); editing = null },
+            onSave = { name, scores -> vm.updateStudent(cls.id, s.id, name, scores); editing = null },
             onDelete = { vm.deleteStudent(cls.id, s.id); editing = null },
         )
+    }
+    if (exporting) {
+        ExportDialog(cls, exams, exam, onDismiss = { exporting = false })
+    }
+    if (managingTests) {
+        TestsDialog(exams, vm, onDismiss = { managingTests = false })
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ExamPicker(exam: Int, onChange: (Int) -> Unit) {
+private fun ExamPicker(exams: List<Exam>, exam: Exam, onChange: (String) -> Unit, onAdd: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
         OutlinedTextField(
-            value = Exams.label(exam),
+            value = exam.label,
             onValueChange = {},
             readOnly = true,
             label = { Text("Exam") },
@@ -259,29 +267,34 @@ private fun ExamPicker(exam: Int, onChange: (Int) -> Unit) {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
                 )
-                Exams.ofSemester(semester).forEach { i ->
+                exams.filter { it.semester == semester }.forEach { e ->
                     DropdownMenuItem(
-                        text = {
-                            Text("Test ${Exams.test(i)}", fontWeight = if (i == exam) FontWeight.Bold else FontWeight.Normal)
-                        },
-                        onClick = { onChange(i); expanded = false },
+                        text = { Text(e.name, fontWeight = if (e.id == exam.id) FontWeight.Bold else FontWeight.Normal) },
+                        onClick = { onChange(e.id); expanded = false },
                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                     )
                 }
+                DropdownMenuItem(
+                    text = { Text("Add a test", color = MaterialTheme.colorScheme.primary) },
+                    leadingIcon = { Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = { onAdd(semester); expanded = false },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                    modifier = Modifier.testTag("addTest$semester"),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun StatsCard(cls: Classroom, exam: Int) {
-    val marks = cls.marksFor(exam)
+private fun StatsCard(cls: Classroom, exam: Exam) {
+    val marks = cls.marksFor(exam.id)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         shape = MaterialTheme.shapes.large,
     ) {
         Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-            Stat("Average", cls.average(exam)?.let { formatMark(it) } ?: "—", markColor(cls.average(exam)))
+            Stat("Average", cls.average(exam.id)?.let { formatMark(it) } ?: "—", markColor(cls.average(exam.id)))
             Stat("Highest", marks.maxOrNull()?.let { formatMark(it) } ?: "—", markColor(marks.maxOrNull()))
             Stat("Lowest", marks.minOrNull()?.let { formatMark(it) } ?: "—", markColor(marks.minOrNull()))
             Stat("Passed", "${marks.count { it >= PASS_MARK }}/${marks.size}", MaterialTheme.colorScheme.onSurface)
@@ -317,7 +330,8 @@ private fun EmptyClass() {
 private fun StudentRow(
     number: Int,
     student: Student,
-    exam: Int,
+    exams: List<Exam>,
+    exam: Exam,
     accent: Color,
     onOpen: () -> Unit,
     onMark: (Double?) -> Unit,
@@ -334,8 +348,8 @@ private fun StudentRow(
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(student.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val s1 = student.semesterAverage(1)
-                val s2 = student.semesterAverage(2)
+                val s1 = student.semesterAverage(exams, 1)
+                val s2 = student.semesterAverage(exams, 2)
                 Text(
                     "#$number · S1 ${s1?.let { formatMark(it) } ?: "—"} · S2 ${s2?.let { formatMark(it) } ?: "—"}",
                     style = MaterialTheme.typography.bodySmall,
@@ -345,9 +359,9 @@ private fun StudentRow(
         }
         Spacer(Modifier.width(8.dp))
         MarkField(
-            mark = student.mark(exam),
+            mark = student.mark(exam.id),
             onMark = onMark,
-            key = student.id + exam,
+            key = student.id + exam.id,
             modifier = Modifier.width(120.dp).testTag("mark-${student.name}"),
         )
     }
@@ -404,15 +418,16 @@ fun MarkField(
 @Composable
 private fun StudentDialog(
     student: Student,
+    exams: List<Exam>,
     onDismiss: () -> Unit,
-    onSave: (String, List<Double?>) -> Unit,
+    onSave: (String, Map<String, Double>) -> Unit,
     onDelete: () -> Unit,
 ) {
     var name by remember { mutableStateOf(student.name) }
-    var marks by remember { mutableStateOf(student.marks) }
-    var invalid by remember { mutableStateOf(setOf<Int>()) }
+    var scores by remember { mutableStateOf(student.scores) }
+    var invalid by remember { mutableStateOf(setOf<String>()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    val draft = student.copy(name = name, marks = marks)
+    val draft = student.copy(name = name, scores = scores)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -428,26 +443,34 @@ private fun StudentDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 for (semester in 1..2) {
+                    val tests = exams.filter { it.semester == semester }
+                    if (tests.isEmpty()) continue
                     Spacer(Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Semester $semester", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f))
-                        val avg = draft.semesterAverage(semester)
+                        val avg = draft.semesterAverage(exams, semester)
                         Text("Average ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(avg?.let { formatMark(it) } ?: "—", color = markColor(avg), fontWeight = FontWeight.Bold)
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Exams.ofSemester(semester).forEach { i ->
-                            MarkFieldLocal(
-                                label = "Test ${Exams.test(i)}",
-                                initial = marks[i],
-                                onChange = { valid, value ->
-                                    invalid = if (valid) invalid - i else invalid + i
-                                    if (valid) marks = marks.toMutableList().also { it[i] = value }
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
+                    tests.chunked(3).forEach { rowTests ->
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowTests.forEach { e ->
+                                key(e.id) {
+                                    MarkFieldLocal(
+                                        label = e.name,
+                                        initial = scores[e.id],
+                                        onChange = { valid, value ->
+                                            invalid = if (valid) invalid - e.id else invalid + e.id
+                                            if (valid) scores = if (value == null) scores - e.id else scores + (e.id to value)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
+                            }
+                            // Keep the boxes the same width on a last, shorter row.
+                            repeat(3 - rowTests.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -460,7 +483,7 @@ private fun StudentDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Year average", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
                             color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        val y = draft.yearAverage()
+                        val y = draft.yearAverage(exams)
                         Text(y?.let { formatMark(it) } ?: "—", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = markColor(y))
                     }
                 }
@@ -473,7 +496,7 @@ private fun StudentDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(name, marks) }, enabled = name.isNotBlank() && invalid.isEmpty()) { Text("Save") }
+            TextButton(onClick = { onSave(name, scores) }, enabled = name.isNotBlank() && invalid.isEmpty()) { Text("Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
@@ -482,7 +505,7 @@ private fun StudentDialog(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete ${student.name}?") },
-            text = { Text("Their marks for all six exams will be removed.") },
+            text = { Text("Their marks for all tests will be removed.") },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDelete() }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)

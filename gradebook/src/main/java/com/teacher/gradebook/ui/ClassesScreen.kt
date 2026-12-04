@@ -53,12 +53,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.teacher.gradebook.data.Classroom
-import com.teacher.gradebook.data.Exams
+import com.teacher.gradebook.data.Exam
 import com.teacher.gradebook.data.Gradebook
 import com.teacher.gradebook.data.formatMark
 
 @Composable
-fun ClassesScreen(book: Gradebook, exam: Int, vm: GradebookViewModel, onOpen: (String) -> Unit) {
+fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (String) -> Unit) {
     var renaming by remember { mutableStateOf<Classroom?>(null) }
     var adding by remember { mutableStateOf(false) }
     val students = book.classes.sumOf { it.students.size }
@@ -83,7 +83,7 @@ fun ClassesScreen(book: Gradebook, exam: Int, vm: GradebookViewModel, onOpen: (S
             }
         }
         items(book.classes, key = { it.id }) { c ->
-            ClassCard(c, exam, onClick = { onOpen(c.id) }, onRename = { renaming = c })
+            ClassCard(c, exam, book.exams, onClick = { onOpen(c.id) }, onRename = { renaming = c })
         }
         item {
             OutlinedButton(
@@ -121,7 +121,7 @@ fun ClassesScreen(book: Gradebook, exam: Int, vm: GradebookViewModel, onOpen: (S
 }
 
 @Composable
-private fun ClassCard(c: Classroom, exam: Int, onClick: () -> Unit, onRename: () -> Unit) {
+private fun ClassCard(c: Classroom, exam: Exam, exams: List<Exam>, onClick: () -> Unit, onRename: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -156,23 +156,23 @@ private fun ClassCard(c: Classroom, exam: Int, onClick: () -> Unit, onRename: ()
             }
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatPill(Exams.short(exam), c.average(exam))
-                StatPill("S1 avg", c.semesterAverage(1))
-                StatPill("S2 avg", c.semesterAverage(2))
+                StatPill(exam.short, c.average(exam.id), Modifier.weight(1.4f, fill = false))
+                StatPill("S1 avg", c.semesterAverage(exams, 1))
+                StatPill("S2 avg", c.semesterAverage(exams, 2))
             }
         }
     }
 }
 
 @Composable
-private fun StatPill(label: String, value: Double?) {
+private fun StatPill(label: String, value: Double?, modifier: Modifier = Modifier) {
     Column(
-        Modifier
+        modifier
             .clip(RoundedCornerShape(14.dp))
             .background(Color.White.copy(alpha = 0.18f))
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
+        Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             if (value == null) "—" else formatMark(value),
             color = Color.White,
