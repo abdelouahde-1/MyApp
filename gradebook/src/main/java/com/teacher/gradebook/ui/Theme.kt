@@ -6,7 +6,15 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -38,14 +46,47 @@ private val Dark = darkColorScheme(
     onPrimary = Color(0xFF1E1B4B),
     primaryContainer = Color(0xFF3730A3),
     secondary = Color(0xFF5EEAD4),
-    background = Color(0xFF0F1220),
-    surface = Color(0xFF0F1220),
+    onPrimaryContainer = Color(0xFFE0E7FF),
+    background = Color(0xFF0B0E1A),
+    onBackground = Color(0xFFEDEFFA),
+    surface = Color(0xFF0B0E1A),
+    onSurface = Color(0xFFEDEFFA),
+    onSurfaceVariant = Color(0xFFA3A9C2),
+    outline = Color(0xFF4A5070),
+    outlineVariant = Color(0xFF2A3049),
     surfaceContainerLowest = Color(0xFF181C2E),
     surfaceContainerLow = Color(0xFF181C2E),
     surfaceContainer = Color(0xFF1D2236),
     surfaceContainerHigh = Color(0xFF22283E),
     surfaceContainerHighest = Color(0xFF2A3049),
 )
+
+/**
+ * The app's backdrop: the background colour with soft glows of the brand colours,
+ * so screens don't look flat (light and dark mode).
+ */
+@Composable
+fun AppBackground(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    val base = MaterialTheme.colorScheme.background
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(base)
+            .drawBehind {
+                fun glow(color: Color, alpha: Float, x: Float, y: Float, r: Float) = drawCircle(
+                    Brush.radialGradient(listOf(color.copy(alpha = alpha), Color.Transparent), Offset(x, y), r),
+                    radius = r, center = Offset(x, y),
+                )
+                val w = size.width; val h = size.height
+                glow(Color(0xFF6366F1), if (dark) 0.45f else 0.22f, w * 0.1f, h * 0.02f, w * 0.95f)
+                glow(Color(0xFFEC4899), if (dark) 0.25f else 0.13f, w * 1.0f, h * 0.18f, w * 0.75f)
+                glow(Color(0xFF0EA5A4), if (dark) 0.20f else 0.10f, w * 0.0f, h * 0.75f, w * 0.9f)
+            },
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { content() }
+    }
+}
 
 @Composable
 fun GradebookTheme(content: @Composable () -> Unit) {

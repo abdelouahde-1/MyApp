@@ -52,6 +52,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
+import com.teacher.gradebook.R
 import com.teacher.gradebook.data.Classroom
 import com.teacher.gradebook.data.Exam
 import com.teacher.gradebook.data.Gradebook
@@ -64,7 +66,7 @@ fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (
     val students = book.classes.sumOf { it.students.size }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 20.dp, end = 20.dp,
             top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 24.dp,
@@ -73,13 +75,27 @@ fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Column(Modifier.padding(bottom = 4.dp)) {
-                Text("My Marks", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    "${book.classes.size} classes · $students students",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(classBrush(0)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_launcher_foreground), null, tint = Color.Unspecified, modifier = Modifier.size(84.dp))
+                }
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        "My Marks",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        "${book.classes.size} classes · $students students",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
         items(book.classes, key = { it.id }) { c ->

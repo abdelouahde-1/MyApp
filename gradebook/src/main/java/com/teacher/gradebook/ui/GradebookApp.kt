@@ -26,6 +26,7 @@ fun GradebookApp(vm: GradebookViewModel = viewModel()) {
     val open = book.classes.firstOrNull { it.id == openClassId }
     BackHandler(enabled = open != null) { openClassId = null }
 
+    AppBackground {
     AnimatedContent(
         targetState = open?.id,
         transitionSpec = {
@@ -40,5 +41,6 @@ fun GradebookApp(vm: GradebookViewModel = viewModel()) {
         } else {
             ClassScreen(cls, book.exams, exam, onExamChange = { examId = it }, vm, onBack = { openClassId = null })
         }
+    }
     }
 }

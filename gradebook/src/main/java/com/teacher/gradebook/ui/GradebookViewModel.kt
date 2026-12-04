@@ -7,6 +7,8 @@ import com.teacher.gradebook.data.Classroom
 import com.teacher.gradebook.data.Exam
 import com.teacher.gradebook.data.Gradebook
 import com.teacher.gradebook.data.GradebookStore
+import com.teacher.gradebook.data.Import
+import com.teacher.gradebook.data.ImportResult
 import com.teacher.gradebook.data.Student
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -80,4 +82,41 @@ class GradebookViewModel(app: Application) : AndroidViewModel(app) {
             classes = b.classes.map { c -> c.copy(students = c.students.map { s -> s.copy(scores = s.scores - examId) }) },
         )
     }
+
+    /**
+     * Adds the students of an imported file to a class. A student already in the class (same name) keeps their
+     * marks, except where the file has one. Tests the app doesn't have yet are added. Returns what changed.
+     */
+    fun importStudents(classId: String, result: ImportResult): ImportSummary {
+        var summary = ImportSummary(0, 0, 0, emptyList())
+        change { b ->
+            val exams = b.exams.toMutableList()
+            val newTests = mutableListOf<Exam>()
+            val idOf = result.exams.associateWith { ref ->
+                exams.firstOrNull { ref.matches(it) }?.id ?: Exam(semester = ref.semester, name = ref.name).also { e ->
+                    val last = exams.indexOfLast { it.semester <= ref.semester }
+                    exams.add(last + 1, e)
+                    newTests += e
+                }.id
+            }
+            var added = 0; var updated = 0; var marks = 0
+            val classes = b.classes.map { c ->
+                if (c.id != classId) return@map c
+                val students = c.students.toMutableList()
+                for (imp in result.students) {
+                    val scores = imp.marks.mapKeys { idOf.getValue(it.key) }
+                    marks += scores.size
+                    val i = students.indexOfFirst { Import.key(it.name) == Import.key(imp.name) }
+                    if (i >= 0) { students[i] = students[i].copy(scores = students[i].scores + scores); updated++ }
+                    else { students += Student(name = imp.name, scores = scores); added++ }
+                }
+                c.copy(students = students)
+            }
+            summary = ImportSummary(added, updated, marks, newTests)
+            b.copy(exams = exams, classes = classes)
+        }
+        return summary
+    }
 }
+
+data class ImportSummary(val added: Int, val updated: Int, val marks: Int, val newTests: List<Exam>)

@@ -12,6 +12,10 @@ A gradebook for a teacher's own phone: classes, students and their marks for eac
 - **Students from a photo**: in "Add students", choose **Arabic** or **French**, then **Camera** or **Gallery** (several photos at once for lists on more than one page). The app reads the names on the phone, without internet, and puts them in the box so you can correct them before adding. Row numbers, Massar codes, dates and the list's headings are left out.
 - **Students by hand**: "Add students" also takes typed names, one per line, so you can add a whole class at once. Tap a name to rename the student, see and edit all their marks, see the semester and year averages, or delete the student.
 - **Statistics**: average, highest, lowest and number of students with 10 or more for the chosen exam. Sort by list order, A–Z or best marks.
+- **Import**: ⋮ → *Import from Excel or text file* (also on an empty class). Pick an `.xlsx` or `.csv`/`.txt` file: the app shows what it found (students, tests, marks) before anything changes.
+  - Works with files exported by this app (Excel, and the CSV of the first version) and ordinary lists: a row of headings with a names column (*Student*, *Nom* + *Prénom*, *النسب* + *الاسم*…) and one column per test (*S1 T1*, *S1 Test 2*, *Semester 2 · Project*, *Devoir 1*, *الفرض 1*…). Tests without a semester go to the semester of the exam you have open. Averages, numbers, codes and dates are left out.
+  - A student already in the class (same name) gets the file's marks; their other marks are kept. Tests the app doesn't have yet are added.
+  - Old `.xls` files must be saved as `.xlsx` first.
 - **Excel**: ⋮ → *Export to Excel*, then *All tests (one file)* or *This test only*, then **Save to phone** or **Share** (WhatsApp, Gmail, Drive…).
   - *All tests*: a first sheet with every test, the semester averages and the year average for each student, plus a class-average row; then one sheet per test.
   - *This test only*: the class list with the marks, the average, highest, lowest and number of students with 10 or more.

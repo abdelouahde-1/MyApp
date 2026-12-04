@@ -100,6 +100,7 @@ fun ClassScreen(
     var sort by remember { mutableStateOf(Sort.LIST) }
     var exporting by rememberSaveable { mutableStateOf(false) }
     var managingTests by rememberSaveable { mutableStateOf(false) }
+    var importing by rememberSaveable { mutableStateOf(false) }
 
     // The order is only worked out again when the sort, the exam or the list of students changes,
     // so rows don't jump around while you type a mark.
@@ -115,7 +116,7 @@ fun ClassScreen(
     val accent = classColor(cls.colorIndex)
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(cls.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -132,6 +133,11 @@ fun ClassScreen(
                             onClick = { menu = false; exporting = true },
                         )
                         DropdownMenuItem(
+                            text = { Text("Import from Excel or text file") },
+                            leadingIcon = { Icon(Icons.Default.Add, null) },
+                            onClick = { menu = false; importing = true },
+                        )
+                        DropdownMenuItem(
                             text = { Text("Tests: add, rename, delete") },
                             leadingIcon = { Icon(Icons.Default.Edit, null) },
                             onClick = { menu = false; managingTests = true },
@@ -143,7 +149,7 @@ fun ClassScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
         floatingActionButton = {
@@ -175,7 +181,7 @@ fun ClassScreen(
             }
             Spacer(Modifier.height(8.dp))
             if (cls.students.isEmpty()) {
-                EmptyClass()
+                EmptyClass(onImport = { importing = true })
             } else {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -234,6 +240,9 @@ fun ClassScreen(
     }
     if (exporting) {
         ExportDialog(cls, exams, exam, onDismiss = { exporting = false })
+    }
+    if (importing) {
+        ImportDialog(cls, exams, exam, vm, onDismiss = { importing = false })
     }
     if (managingTests) {
         TestsDialog(exams, vm, onDismiss = { managingTests = false })
@@ -311,7 +320,7 @@ private fun androidx.compose.foundation.layout.RowScope.Stat(label: String, valu
 }
 
 @Composable
-private fun EmptyClass() {
+private fun EmptyClass(onImport: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -319,10 +328,12 @@ private fun EmptyClass() {
         Text("No students yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(4.dp))
         Text(
-            "Tap “Add students” to type their names.",
+            "Tap “Add students” to type them or read them from a photo, or import a file.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(12.dp))
+        androidx.compose.material3.OutlinedButton(onClick = onImport) { Text("Import from Excel or text file") }
     }
 }
 

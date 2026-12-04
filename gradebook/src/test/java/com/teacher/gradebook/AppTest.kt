@@ -15,6 +15,7 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.teacher.gradebook.data.Classroom
 import com.teacher.gradebook.data.Exams
+import com.teacher.gradebook.data.Import
 import com.teacher.gradebook.data.Gradebook
 import com.teacher.gradebook.data.GradebookStore
 import com.teacher.gradebook.data.Student
@@ -90,8 +91,26 @@ class AppTest {
         rule.onNodeWithText("Semester 1 · Test 1").assertExists() // falls back to the first test
         assertTrue(vm.book.value.classes.first().students.none { test4.id in it.scores })
 
+        // Import: a known student gets marks added, a new one is added, a new test is created.
+        val imported = Import.read(
+            "Student,S1 T1,S2 Oral\nAmine Alaoui,,16\nNadia Kettani,12,\n".toByteArray(), vm.book.value.exams.first(),
+        )
+        val summary = vm.importStudents(firstId, imported)
+        assertEquals(1, summary.added); assertEquals(1, summary.updated); assertEquals(2, summary.marks)
+        assertEquals(listOf("S2 · Oral"), summary.newTests.map { it.short })
+        rule.onNodeWithText("Nadia Kettani").assertExists()
+        val amineNow = vm.book.value.classes.first().students.first { it.name == "Amine Alaoui" }
+        assertEquals(15.5, amineNow.mark("s1t1")!!, 0.0) // kept
+        assertEquals(16.0, amineNow.mark(summary.newTests.single().id)!!, 0.0)
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Import from Excel or text file").assertExists()
+        rule.onNodeWithText("Export to Excel").assertExists()
+        rule.onNodeWithText("Export to Excel").performClick() // opens the export dialog (no typing)
+        rule.onNodeWithText("All tests (one file)").assertExists()
+        rule.onNodeWithText("Close").performClick()
+
         rule.onNodeWithContentDescription("Back").performClick()
-        rule.onNodeWithText("4 classes · 4 students").assertExists()
+        rule.onNodeWithText("4 classes · 5 students").assertExists()
 
         rule.waitForIdle()
         Thread.sleep(300)
@@ -143,5 +162,12 @@ class ScreenshotTest {
         rule.onAllNodesWithText("Test 2")[0].performClick()
         rule.onNodeWithText("Best marks").performClick()
         shot("4-class-test2-sorted")
+    }
+
+    @Config(qualifiers = "+night")
+    @Test fun screensDark() {
+        shot("5-classes-dark")
+        rule.onNodeWithText("2BAC SH 1").performClick()
+        shot("6-class-dark")
     }
 }
