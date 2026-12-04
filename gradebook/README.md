@@ -25,6 +25,19 @@ A gradebook for a teacher's own phone: classes, students and their marks for eac
 
 Averages: a semester average is the average of that semester's tests the student has a mark for; the year average is the average of the two semester averages.
 
+## Lesson progress
+
+Open the side menu (☰ on the main screen, or swipe from the left edge) → **Lesson progress**.
+
+![Lesson progress](../docs/lessons-screenshots.png)
+
+- **Same classes as your marks.** A class named like "1BAC …" follows the 1st Bac plan (yellow book) and "2BAC …" follows the 2nd Bac plan (blue book), with no setup. For any other class, choose a plan from the Lessons screen or from the class's long-press menu (*Year plan*).
+- **Each unit lists its lessons**: type (Grammar, Reading…), title and book page.
+- **Three statuses per lesson**: *Not started*, *In progress*, *Taught*. Tap a lesson to pick one, or tap its circle to move it on to the next status. Taught lessons keep the date.
+- **Change many at once**: press and hold a lesson (or a whole unit), tap more lessons or units' boxes, then tap **Not started**, **In progress** or **Taught** at the bottom. ⋮ → *Select everything before too* picks every lesson since the start of the year, to catch up in one go.
+- Each class shows its % taught, current unit and next lesson (▶ to start it, **Taught** when it's done). The Lessons screen compares all your classes.
+- ⋮ → *Change year plan* or *Reset progress* (asks first).
+
 ## Reading names from photos
 
 Text recognition is [Tesseract](https://github.com/tesseract-ocr/tesseract) (through [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android)), with the

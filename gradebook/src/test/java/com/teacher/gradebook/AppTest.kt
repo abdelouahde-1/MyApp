@@ -38,7 +38,7 @@ private fun dataFile() = File(ApplicationProvider.getApplicationContext<android.
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [33], qualifiers = RobolectricDeviceQualifiers.Pixel7)
 class AppTest {
-    @get:Rule(order = 0) val clean = object : ExternalResource() { override fun before() { dataFile().delete() } }
+    @get:Rule(order = 0) val clean = object : ExternalResource() { override fun before() { freshStart(); dataFile().delete() } }
     @get:Rule(order = 1) val rule = createAndroidComposeRule<MainActivity>()
 
     @Test fun teacherFlow() {
@@ -133,7 +133,7 @@ class AppTest {
         assertEquals(listOf("Class 2", "2BAC SH 1", "Class 3"), vm.book.value.classes.map { it.name })
 
         rule.waitForIdle()
-        Thread.sleep(300)
+        GradebookViewModel.flush()
         val saved = dataFile().readText()
         assertTrue(saved, saved.contains("2BAC SH 1") && saved.contains("15.5") && saved.contains("17.0") && !saved.contains("19.0"))
         assertTrue(saved, !saved.contains("25.0") && !saved.contains("Sara"))
@@ -147,6 +147,7 @@ class AppTest {
 class ScreenshotTest {
     @get:Rule(order = 0) val sample = object : ExternalResource() {
         override fun before() {
+            freshStart()
             val names = listOf("Amine Alaoui", "Hiba Bennani", "Youssef El Idrissi", "Sara Tazi", "Omar Chraibi", "Salma Berrada", "Mehdi Fassi", "Imane Ouazzani")
             val marks = listOf(
                 listOf(15.5, 14.0, 16.0, 17.0), listOf(18.0, 17.5, 19.0, 18.0),

@@ -48,7 +48,45 @@ data class Classroom(
     /** The card's pattern (see ui.Pattern): "plain", "doodles", "waves"… */
     val pattern: String = "plain",
     val students: List<Student> = emptyList(),
+    /** Year plan: "bac1", "bac2", "none", or "" to guess it from the class name. */
+    val plan: String = "",
+    /** Lesson id → day it was taught (days since 1 Jan 1970). */
+    val taught: Map<String, Long> = emptyMap(),
+    /** Lesson id → day it was started, for lessons in progress. */
+    val ongoing: Map<String, Long> = emptyMap(),
 ) {
+    /** The year plan this class follows, if any. */
+    val planId: String? get() = when (plan) {
+        "" -> guessPlan(name)
+        "none" -> null
+        else -> plan
+    }
+    val yearPlan: Plan? get() = planId?.let { Plans.byId(it) }
+
+    fun status(lessonId: String) = when (lessonId) {
+        in taught -> LessonStatus.TAUGHT
+        in ongoing -> LessonStatus.IN_PROGRESS
+        else -> LessonStatus.NOT_STARTED
+    }
+    fun taughtCount(lessons: List<Lesson>) = lessons.count { it.id in taught }
+    fun ongoingCount(lessons: List<Lesson>) = lessons.count { it.id in ongoing && it.id !in taught }
+    /** The first lesson of the plan not taught yet. */
+    val nextLesson: Lesson? get() = yearPlan?.lessons?.firstOrNull { it.id !in taught }
+    val currentUnit: PlanUnit? get() = nextLesson?.let { yearPlan?.unitOf(it.id) }
+    val lessonFraction: Float get() = yearPlan?.lessons?.let { if (it.isEmpty()) 0f else taughtCount(it).toFloat() / it.size } ?: 0f
+
+    fun withStatus(lessonIds: Collection<String>, status: LessonStatus, today: Long): Classroom = when (status) {
+        LessonStatus.NOT_STARTED -> copy(taught = taught - lessonIds.toSet(), ongoing = ongoing - lessonIds.toSet())
+        LessonStatus.IN_PROGRESS -> copy(
+            taught = taught - lessonIds.toSet(),
+            ongoing = ongoing + lessonIds.filter { it !in ongoing }.associateWith { taught[it] ?: today },
+        )
+        LessonStatus.TAUGHT -> copy(
+            ongoing = ongoing - lessonIds.toSet(),
+            taught = taught + lessonIds.filter { it !in taught }.associateWith { today },
+        )
+    }
+
     fun marksFor(examId: String) = students.mapNotNull { it.mark(examId) }
     fun average(examId: String) = average(marksFor(examId))
     fun semesterAverage(exams: List<Exam>, semester: Int) = average(students.map { it.semesterAverage(exams, semester) })
@@ -82,6 +120,14 @@ data class Gradebook(
             },
         )
     }
+}
+
+enum class LessonStatus(val label: String) { NOT_STARTED("Not started"), IN_PROGRESS("In progress"), TAUGHT("Taught") }
+
+/** "1BAC SH 2", "1 bac", "1ère Bac", "1st Bac" → bac1; the same with 2 → bac2. */
+fun guessPlan(name: String): String? {
+    val m = Regex("""(?i)(?<![0-9])([12])\s*(?:st|nd|ère|ere|er|re|e|è)?\s*\.?\s*bac""").find(name) ?: return null
+    return "bac" + m.groupValues[1]
 }
 
 fun average(values: List<Double?>): Double? {

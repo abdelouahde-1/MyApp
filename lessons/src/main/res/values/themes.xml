@@ -1,6 +1,0 @@
-<resources>
-    <style name="Theme.Lessons" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#F5F6FB</item>
-        <item name="android:statusBarColor">@android:color/transparent</item>
-    </style>
-</resources>

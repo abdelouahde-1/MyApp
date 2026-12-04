@@ -44,6 +44,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
@@ -81,7 +84,8 @@ import com.teacher.gradebook.data.Gradebook
 import com.teacher.gradebook.data.formatMark
 
 @Composable
-fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (String) -> Unit) {
+fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (String) -> Unit, onMenu: () -> Unit = {}) {
+    var planning by remember { mutableStateOf<Classroom?>(null) }
     var renaming by remember { mutableStateOf<Classroom?>(null) }
     var styling by remember { mutableStateOf<Classroom?>(null) }
     var deleting by remember { mutableStateOf<Classroom?>(null) }
@@ -92,11 +96,16 @@ fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
             start = 20.dp, end = 20.dp,
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 24.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 8.dp,
             bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        item {
+            IconButton(onClick = onMenu, Modifier.padding(start = 0.dp).offset(x = (-12).dp)) {
+                Icon(Icons.Default.Menu, "Menu")
+            }
+        }
         item {
             Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -131,12 +140,13 @@ fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (
                 onRename = { renaming = c },
                 onMove = { vm.moveClass(c.id, it) },
                 onStyle = { styling = c },
+                onPlan = { planning = c },
                 onDelete = { deleting = c },
             )
         }
         item {
             Text(
-                "Tip: press and hold a class to move it, change its style or delete it.",
+                "Tip: press and hold a class to move it, change its style or year plan, or delete it. Open ☰ for lesson progress.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
@@ -166,6 +176,7 @@ fun ClassesScreen(book: Gradebook, exam: Exam, vm: GradebookViewModel, onOpen: (
             onConfirm = { vm.renameClass(c.id, it); renaming = null },
         )
     }
+    planning?.let { c -> PlanDialog(c, onDismiss = { planning = null }) { vm.setPlan(c.id, it); planning = null } }
     styling?.let { c ->
         StyleDialog(c, onDismiss = { styling = null }, onSave = { color, pattern -> vm.setClassStyle(c.id, color, pattern); styling = null })
     }
@@ -209,6 +220,7 @@ private fun ClassCard(
     onRename: () -> Unit,
     onMove: (Int) -> Unit,
     onStyle: () -> Unit,
+    onPlan: () -> Unit,
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
@@ -277,6 +289,11 @@ private fun ClassCard(
                 text = { Text("Change style") },
                 leadingIcon = { Icon(Icons.Default.Star, null) },
                 onClick = { menu = false; onStyle() },
+            )
+            DropdownMenuItem(
+                text = { Text("Year plan: " + levelName(c.planId)) },
+                leadingIcon = { Icon(Icons.Default.DateRange, null) },
+                onClick = { menu = false; onPlan() },
             )
             DropdownMenuItem(
                 text = { Text("Rename") },

@@ -1,4 +1,4 @@
-package com.teacher.lessons.data
+package com.teacher.gradebook.data
 
 /** What a lesson practises, from the tag in the book's table of contents ("GRAMMAR 2" → GRAMMAR). */
 enum class Kind { INTRODUCTION, VOCABULARY, LISTENING, SPEAKING, FUNCTION, GRAMMAR, READING, WRITING, SONG, TEST }

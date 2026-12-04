@@ -2,20 +2,18 @@ package com.teacher.gradebook.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
 import com.teacher.gradebook.data.Classroom
 import com.teacher.gradebook.data.Exam
 import com.teacher.gradebook.data.Gradebook
 import com.teacher.gradebook.data.GradebookStore
 import com.teacher.gradebook.data.Import
 import com.teacher.gradebook.data.ImportResult
+import com.teacher.gradebook.data.LessonStatus
 import com.teacher.gradebook.data.Student
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import java.io.File
 
 class GradebookViewModel(app: Application) : AndroidViewModel(app) {
@@ -26,7 +24,15 @@ class GradebookViewModel(app: Application) : AndroidViewModel(app) {
     private fun change(f: (Gradebook) -> Gradebook) {
         _book.update(f)
         val snapshot = _book.value
-        viewModelScope.launch(Dispatchers.IO) { store.save(snapshot) }
+        saver.execute { store.save(snapshot) }
+    }
+
+    companion object {
+        /** One thread for every save, in order. It is not tied to the screen, so closing the app never drops a save. */
+        private val saver = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "gradebook-save").apply { isDaemon = true } }
+
+        /** Waits until every save started so far is written (used by tests). */
+        fun flush() { saver.submit {}.get() }
     }
 
     private fun changeClass(classId: String, f: (Classroom) -> Classroom) =
@@ -52,6 +58,17 @@ class GradebookViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setClassStyle(classId: String, colorIndex: Int, pattern: String) =
         changeClass(classId) { it.copy(colorIndex = colorIndex, pattern = pattern) }
+
+    /** Today, as days since 1 Jan 1970. Can be changed in tests. */
+    var today: () -> Long = { java.time.LocalDate.now().toEpochDay() }
+
+    /** "bac1", "bac2" or "none". */
+    fun setPlan(classId: String, plan: String) = changeClass(classId) { it.copy(plan = plan) }
+
+    fun setLessons(classId: String, lessonIds: Collection<String>, status: LessonStatus) =
+        changeClass(classId) { it.withStatus(lessonIds, status, today()) }
+
+    fun resetLessons(classId: String) = changeClass(classId) { it.copy(taught = emptyMap(), ongoing = emptyMap()) }
 
     fun deleteClass(classId: String) = change { b -> b.copy(classes = b.classes.filterNot { it.id == classId }) }
 

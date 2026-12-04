@@ -124,3 +124,24 @@ fun markColor(mark: Double?): Color = when {
     mark < 16 -> Color(0xFF2563EB)
     else -> Color(0xFF16A34A)
 }
+
+/** Colours of each level, like the books: yellow for 1st Bac, blue for 2nd Bac. */
+fun levelBrush(planId: String?) = Brush.linearGradient(
+    if (planId == "bac1") listOf(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFEAB308))
+    else listOf(Color(0xFF1D4ED8), Color(0xFF2563EB), Color(0xFF0EA5E9)),
+)
+fun levelColor(planId: String?) = if (planId == "bac1") Color(0xFFD97706) else Color(0xFF2563EB)
+val OngoingColor = Color(0xFFF97316)
+
+fun kindColor(kind: com.teacher.gradebook.data.Kind): Color = when (kind) {
+    com.teacher.gradebook.data.Kind.INTRODUCTION -> Color(0xFF64748B)
+    com.teacher.gradebook.data.Kind.VOCABULARY -> Color(0xFF7C3AED)
+    com.teacher.gradebook.data.Kind.LISTENING -> Color(0xFF0D9488)
+    com.teacher.gradebook.data.Kind.SPEAKING -> Color(0xFF0891B2)
+    com.teacher.gradebook.data.Kind.FUNCTION -> Color(0xFFDB2777)
+    com.teacher.gradebook.data.Kind.GRAMMAR -> Color(0xFF2563EB)
+    com.teacher.gradebook.data.Kind.READING -> Color(0xFF16A34A)
+    com.teacher.gradebook.data.Kind.WRITING -> Color(0xFFEA580C)
+    com.teacher.gradebook.data.Kind.SONG -> Color(0xFFE11D48)
+    com.teacher.gradebook.data.Kind.TEST -> Color(0xFFDC2626)
+}
