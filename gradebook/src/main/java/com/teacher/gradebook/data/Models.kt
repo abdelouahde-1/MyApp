@@ -45,6 +45,8 @@ data class Classroom(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val colorIndex: Int = 0,
+    /** The card's pattern (see ui.Pattern): "plain", "doodles", "waves"… */
+    val pattern: String = "plain",
     val students: List<Student> = emptyList(),
 ) {
     fun marksFor(examId: String) = students.mapNotNull { it.mark(examId) }

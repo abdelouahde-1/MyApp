@@ -8,7 +8,7 @@ Two Android apps for testing 2nd-year Baccalaureate (2BAC) students on the ten u
 
 ![Screenshots: student home with classes, results, statistics, student progress, settings, units](docs/screenshots.png)
 
-**New: [My Marks](gradebook/README.md)**, a separate gradebook app for your phone (classes, students, marks for every test, Excel export, adding students from photos).
+**New: [Marks](gradebook/README.md)**, a separate gradebook app for your phone (classes, students, marks for every test, Excel export, adding students from photos).
 
 Firebase setup (one time, about 15 minutes): **[docs/ONLINE_RESULTS_SETUP.md](docs/ONLINE_RESULTS_SETUP.md)**.
 

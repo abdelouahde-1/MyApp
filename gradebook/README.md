@@ -1,11 +1,13 @@
-# My Marks (Android)
+# Marks (Android)
 
 A gradebook for a teacher's own phone: classes, students and their marks for each test of the year
 (three tests per semester to start with; you can add more). Everything is stored on the phone; no account or internet needed.
 
-![My Marks screenshots](../docs/my-marks-screenshots.png)
+![Marks screenshots](../docs/my-marks-screenshots.png)
 
 - **Classes**: four to start with ("Class 1"–"Class 4"). Tap the pencil to type your own name (e.g. 2BAC SH 1). You can also add or delete classes.
+- **Press and hold a class** to move it up or down, change its style, rename it or delete it.
+- **Class styles**: 8 colours, each with no pattern, a doodle pattern (Doodles, Math, Letters) or a wallpaper (Waves, Mountains, Bokeh, Night sky). They are drawn by the app, so they stay sharp on any screen.
 - **Exam drop-down list**: choose the semester and the test. The choice stays the same when you go to another class.
 - **Tests**: "Add a test" at the end of each semester in the drop-down list adds Test 4, 5… to that semester. ⋮ → *Tests: add, rename, delete* lets you rename a test (e.g. "Project") or delete it. The tests are the same for every class.
 - **Marks**: type a mark out of 20 next to each student (15, 15.5 or 15,5). It is saved straight away. A mark over 20 turns red and isn't saved. Press "Next" on the keyboard to go to the next student.

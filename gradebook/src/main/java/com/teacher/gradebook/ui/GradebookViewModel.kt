@@ -42,6 +42,17 @@ class GradebookViewModel(app: Application) : AndroidViewModel(app) {
 
     fun renameClass(classId: String, name: String) = changeClass(classId) { it.copy(name = name.trim()) }
 
+    /** Moves a class one place up (-1) or down (+1) in the list. */
+    fun moveClass(classId: String, by: Int) = change { b ->
+        val i = b.classes.indexOfFirst { it.id == classId }
+        val j = i + by
+        if (i < 0 || j !in b.classes.indices) b
+        else b.copy(classes = b.classes.toMutableList().apply { add(j, removeAt(i)) })
+    }
+
+    fun setClassStyle(classId: String, colorIndex: Int, pattern: String) =
+        changeClass(classId) { it.copy(colorIndex = colorIndex, pattern = pattern) }
+
     fun deleteClass(classId: String) = change { b -> b.copy(classes = b.classes.filterNot { it.id == classId }) }
 
     /** Adds one student per non-empty line. */

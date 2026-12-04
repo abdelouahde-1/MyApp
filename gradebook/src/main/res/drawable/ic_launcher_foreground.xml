@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A sheet of paper with three marked lines and a check. -->
+<!-- A bold rounded "M" with a small check mark: Marks. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M38,30h32a4,4 0,0 1,4 4v40a4,4 0,0 1,-4 4h-32a4,4 0,0 1,-4 -4v-40a4,4 0,0 1,4 -4z" />
-    <path android:fillColor="#C7D2FE"
-        android:pathData="M41,40h16v4h-16z M41,50h16v4h-16z M41,60h16v4h-16z" />
-    <path android:fillColor="#4F46E5"
-        android:pathData="M61,40h7v4h-7z M61,50h7v4h-7z M61,60h7v4h-7z" />
-    <path android:fillColor="#22C55E"
-        android:pathData="M60,74l6,6l14,-16l-3.5,-3l-10.5,12l-2.5,-2.5z" />
+    <!-- soft shadow -->
+    <path android:strokeColor="#33000000" android:strokeWidth="10"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M35,73.5 L35,38.5 L52,58.5 L69,38.5 L69,73.5" />
+    <!-- the M -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="10"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M34,72 L34,37 L51,57 L68,37 L68,72" />
+    <!-- check mark badge -->
+    <path android:fillColor="#FF22C55E" android:pathData="M78,64 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M74,64.2 L77,67.2 L82.2,61" />
 </vector>

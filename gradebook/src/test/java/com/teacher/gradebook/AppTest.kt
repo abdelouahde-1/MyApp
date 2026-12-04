@@ -9,6 +9,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.lifecycle.ViewModelProvider
 import com.teacher.gradebook.ui.GradebookViewModel
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -112,6 +115,23 @@ class AppTest {
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithText("4 classes · 5 students").assertExists()
 
+        // Press and hold a class: move it down, change its style, delete another class.
+        rule.onNodeWithTag("class-2BAC SH 1").performTouchInput { longClick() }
+        rule.onNodeWithText("Move up").assertIsNotEnabled()
+        rule.onNodeWithText("Move down").performClick()
+        assertEquals(listOf("Class 2", "2BAC SH 1", "Class 3", "Class 4"), vm.book.value.classes.map { it.name })
+        rule.onNodeWithTag("class-2BAC SH 1").performTouchInput { longClick() }
+        rule.onNodeWithText("Change style").performClick()
+        rule.onNodeWithTag("colour-5").performClick()
+        rule.onNodeWithTag("pattern-waves").performClick()
+        rule.onNodeWithText("Save").performClick()
+        vm.book.value.classes[1].let { assertEquals(5, it.colorIndex); assertEquals("waves", it.pattern) }
+        rule.onNodeWithTag("class-Class 4").performTouchInput { longClick() }
+        rule.onNodeWithText("Move down").assertIsNotEnabled()
+        rule.onNodeWithText("Delete class").performClick()
+        rule.onNodeWithText("Delete").performClick()
+        assertEquals(listOf("Class 2", "2BAC SH 1", "Class 3"), vm.book.value.classes.map { it.name })
+
         rule.waitForIdle()
         Thread.sleep(300)
         val saved = dataFile().readText()
@@ -140,9 +160,9 @@ class ScreenshotTest {
             })
             GradebookStore(dataFile()).save(Gradebook(listOf(
                 first,
-                Classroom(name = "2BAC SH 2", colorIndex = 1, students = first.students.map { s -> s.copy(id = s.id + "b", scores = s.scores.mapValues { minOf(20.0, it.value + 1.5) }) }),
-                Classroom(name = "2BAC SE 1", colorIndex = 2, students = first.students.take(6).map { s -> s.copy(id = s.id + "c", scores = s.scores.mapValues { maxOf(0.0, it.value - 2) }) }),
-                Classroom(name = "1BAC L 3", colorIndex = 3),
+                Classroom(name = "2BAC SH 2", colorIndex = 1, pattern = "doodles", students = first.students.map { s -> s.copy(id = s.id + "b", scores = s.scores.mapValues { minOf(20.0, it.value + 1.5) }) }),
+                Classroom(name = "2BAC SE 1", colorIndex = 2, pattern = "mountains", students = first.students.take(6).map { s -> s.copy(id = s.id + "c", scores = s.scores.mapValues { maxOf(0.0, it.value - 2) }) }),
+                Classroom(name = "1BAC L 3", colorIndex = 3, pattern = "night"),
             )))
         }
     }
@@ -162,6 +182,14 @@ class ScreenshotTest {
         rule.onAllNodesWithText("Test 2")[0].performClick()
         rule.onNodeWithText("Best marks").performClick()
         shot("4-class-test2-sorted")
+    }
+
+    @Test fun styles() {
+        rule.onNodeWithTag("class-2BAC SH 1").performTouchInput { longClick() }
+        shot("7-long-press")
+        rule.onNodeWithText("Change style").performClick()
+        rule.onNodeWithTag("pattern-math").performClick()
+        shot("8-style-dialog")
     }
 
     @Config(qualifiers = "+night")
