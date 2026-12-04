@@ -98,6 +98,7 @@ import com.teacher.gradebook.data.Lesson
 import com.teacher.gradebook.data.LessonStatus
 import com.teacher.gradebook.data.PlanUnit
 import com.teacher.gradebook.data.Plans
+import com.teacher.gradebook.data.formatHours
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -207,7 +208,8 @@ private fun OverviewCard(c: Classroom, onClick: () -> Unit) {
         }
         val ongoing = c.ongoingCount(plan.lessons)
         Text(
-            "${c.taughtCount(plan.lessons)} of ${plan.lessons.size} taught" + if (ongoing > 0) " · $ongoing in progress" else "",
+            "${c.taughtCount(plan.lessons)} of ${plan.lessons.size} taught" + (if (ongoing > 0) " · $ongoing in progress" else "") +
+                c.hoursOf(plan.lessons).let { if (it > 0) " · " + formatHours(it) else "" },
             color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall,
         )
     }
@@ -262,7 +264,12 @@ fun LessonsClassScreen(c: Classroom, vm: GradebookViewModel, onMenu: () -> Unit)
 
     BackHandler(enabled = selecting) { selected = emptySet() }
 
-    fun apply(status: LessonStatus) { vm.setLessons(c.id, selected, status); selected = emptySet() }
+    var editing by remember { mutableStateOf<Lesson?>(null) }
+    var bulk by remember { mutableStateOf<LessonStatus?>(null) }
+    fun apply(status: LessonStatus) {
+        if (status == LessonStatus.NOT_STARTED) { vm.setLessons(c.id, selected, status); selected = emptySet() }
+        else bulk = status
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -356,11 +363,22 @@ fun LessonsClassScreen(c: Classroom, vm: GradebookViewModel, onMenu: () -> Unit)
                         selected = if (on) selected + ids else selected - ids.toSet()
                     },
                     onSet = { l, s -> vm.setLessons(c.id, listOf(l.id), s) },
+                    onOpen = { editing = it },
                 )
             }
         }
     }
 
+    editing?.let { l ->
+        LessonDialog(c, l, vm.today(), onDismiss = { editing = null }) { status, day, hours ->
+            vm.setLessonDetails(c.id, listOf(l.id), status, day, hours); editing = null
+        }
+    }
+    bulk?.let { status ->
+        BulkDialog(selected.size, status, vm.today(), onDismiss = { bulk = null }) { day, hours ->
+            vm.setLessonDetails(c.id, selected, status, day, hours); bulk = null; selected = emptySet()
+        }
+    }
     if (choosingPlan) PlanDialog(c, onDismiss = { choosingPlan = false }) { vm.setPlan(c.id, it); choosingPlan = false }
     if (resetting) AlertDialog(
         onDismissRequest = { resetting = false },
@@ -410,7 +428,11 @@ private fun Hero(c: Classroom, onSet: (Lesson, LessonStatus) -> Unit) {
                 val unit = c.currentUnit
                 Text(if (unit == null) "The whole year plan is done!" else "Unit ${unit.number} · ${unit.title}",
                     color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
-                if (ongoing.isNotEmpty()) Text("${ongoing.size} in progress", color = Color.White.copy(alpha = 0.85f),
+                val extra = listOfNotNull(
+                    ongoing.size.takeIf { it > 0 }?.let { "$it in progress" },
+                    c.hoursOf(plan.lessons).takeIf { it > 0 }?.let { formatHours(it) + " spent" },
+                )
+                if (extra.isNotEmpty()) Text(extra.joinToString(" · "), color = Color.White.copy(alpha = 0.85f),
                     style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -453,6 +475,7 @@ private fun Hero(c: Classroom, onSet: (Lesson, LessonStatus) -> Unit) {
 private fun UnitCard(
     c: Classroom, u: PlanUnit, open: Boolean, selected: Set<String>, selecting: Boolean,
     onToggleOpen: () -> Unit, onSelect: (List<String>, Boolean) -> Unit, onSet: (Lesson, LessonStatus) -> Unit,
+    onOpen: (Lesson) -> Unit,
 ) {
     val taught = c.taughtCount(u.lessons)
     val ongoing = c.ongoingCount(u.lessons)
@@ -499,7 +522,8 @@ private fun UnitCard(
             Column(Modifier.weight(1f)) {
                 Text("Unit ${u.number} · ${u.title}", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "$taught / ${u.lessons.size} taught" + (if (ongoing > 0) " · $ongoing in progress" else "") + " · p. ${u.page}",
+                    "$taught / ${u.lessons.size} taught" + (if (ongoing > 0) " · $ongoing in progress" else "") +
+                        c.hoursOf(u.lessons).let { if (it > 0) " · " + formatHours(it) else "" } + " · p. ${u.page}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
@@ -517,7 +541,7 @@ private fun UnitCard(
             Column(Modifier.padding(bottom = 8.dp)) {
                 u.lessons.forEach { l ->
                     LessonRow(c, l, selecting, l.id in selected,
-                        onSelect = { on -> onSelect(listOf(l.id), on) }, onSet = { onSet(l, it) })
+                        onSelect = { on -> onSelect(listOf(l.id), on) }, onSet = { onSet(l, it) }, onOpen = { onOpen(l) })
                 }
             }
         }
@@ -528,11 +552,10 @@ private fun UnitCard(
 @Composable
 private fun LessonRow(
     c: Classroom, l: Lesson, selecting: Boolean, isSelected: Boolean,
-    onSelect: (Boolean) -> Unit, onSet: (LessonStatus) -> Unit,
+    onSelect: (Boolean) -> Unit, onSet: (LessonStatus) -> Unit, onOpen: () -> Unit,
 ) {
     val status = c.status(l.id)
     val isNext = c.nextLesson?.id == l.id
-    var menu by remember { mutableStateOf(false) }
     val level = levelColor(c.planId)
     Box {
         Row(
@@ -545,7 +568,7 @@ private fun LessonRow(
                     }
                 )
                 .combinedClickable(
-                    onClick = { if (selecting) onSelect(!isSelected) else menu = true },
+                    onClick = { if (selecting) onSelect(!isSelected) else onOpen() },
                     onLongClick = { onSelect(true) },
                     onLongClickLabel = "Select",
                 )
@@ -592,28 +615,12 @@ private fun LessonRow(
                 when (status) {
                     LessonStatus.TAUGHT -> Text(formatDay(c.taught.getValue(l.id)), style = MaterialTheme.typography.labelSmall,
                         color = level, fontWeight = FontWeight.SemiBold)
-                    LessonStatus.IN_PROGRESS -> Text("In progress", style = MaterialTheme.typography.labelSmall,
+                    LessonStatus.IN_PROGRESS -> Text("Since " + formatDay(c.ongoing.getValue(l.id)), style = MaterialTheme.typography.labelSmall,
                         color = OngoingColor, fontWeight = FontWeight.SemiBold)
                     LessonStatus.NOT_STARTED -> {}
                 }
+                c.hours[l.id]?.let { HoursPill(it, if (status == LessonStatus.IN_PROGRESS) OngoingColor else level) }
             }
-        }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            LessonStatus.entries.forEach { s ->
-                DropdownMenuItem(
-                    text = { Text(s.label, fontWeight = if (s == status) FontWeight.Bold else null) },
-                    leadingIcon = { StatusIcon(s, level) },
-                    trailingIcon = { if (s == status) Icon(Icons.Default.Check, "Current") },
-                    onClick = { menu = false; onSet(s) },
-                    modifier = Modifier.testTag("setStatus-${s.name}"),
-                )
-            }
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Select several…") },
-                leadingIcon = { Icon(Icons.Default.Refresh, null) },
-                onClick = { menu = false; onSelect(true) },
-            )
         }
     }
 }

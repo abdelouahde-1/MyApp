@@ -33,8 +33,9 @@ Open the side menu (☰ on the main screen, or swipe from the left edge) → **L
 
 - **Same classes as your marks.** A class named like "1BAC …" follows the 1st Bac plan (yellow book) and "2BAC …" follows the 2nd Bac plan (blue book), with no setup. For any other class, choose a plan from the Lessons screen or from the class's long-press menu (*Year plan*).
 - **Each unit lists its lessons**: type (Grammar, Reading…), title and book page.
-- **Three statuses per lesson**: *Not started*, *In progress*, *Taught*. Tap a lesson to pick one, or tap its circle to move it on to the next status. Taught lessons keep the date.
-- **Change many at once**: press and hold a lesson (or a whole unit), tap more lessons or units' boxes, then tap **Not started**, **In progress** or **Taught** at the bottom. ⋮ → *Select everything before too* picks every lesson since the start of the year, to catch up in one go.
+- **Three statuses per lesson**: *Not started*, *In progress*, *Taught*. Tap a lesson's circle to move it on to the next status.
+- **Tap a lesson** to set its status, **the exact day** it was taught (or started) from a calendar, and **the time spent** (− / + by half an hour, or 1 h, 2 h, 3 h, 4 h). Each lesson shows its date and hours; units, classes and the overview add up the hours.
+- **Change many at once**: press and hold a lesson (or a whole unit), tap more lessons or units' boxes, then tap **Not started**, **In progress** or **Taught** at the bottom. For *In progress* and *Taught* you pick the day and, if you want, the hours for each lesson. ⋮ → *Select everything before too* picks every lesson since the start of the year, to catch up in one go.
 - Each class shows its % taught, current unit and next lesson (▶ to start it, **Taught** when it's done). The Lessons screen compares all your classes.
 - ⋮ → *Change year plan* or *Reset progress* (asks first).
 

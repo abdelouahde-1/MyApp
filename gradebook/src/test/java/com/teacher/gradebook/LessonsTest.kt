@@ -81,6 +81,17 @@ class PlanTest {
         assertEquals(ids[2], c.nextLesson?.id)
         c = c.withStatus(ids, LessonStatus.NOT_STARTED, 120)
         assertTrue(c.taught.isEmpty() && c.ongoing.isEmpty())
+
+        c = c.withDetails(ids.take(2), LessonStatus.TAUGHT, 90, 2.0)
+        assertEquals(90L, c.dayOf(ids[0]))
+        assertEquals(4.0, c.hoursOf(Plans.bac1.lessons), 0.0)
+        c = c.withDetails(listOf(ids[0]), LessonStatus.IN_PROGRESS, 95, null)
+        assertEquals(95L, c.dayOf(ids[0]))
+        assertEquals(2.0, c.hours[ids[0]]!!, 0.0) // kept
+        c = c.withDetails(listOf(ids[0]), LessonStatus.IN_PROGRESS, 95, 0.0)
+        assertNull(c.hours[ids[0]])
+        assertEquals("1.5 h", com.teacher.gradebook.data.formatHours(1.5))
+        assertEquals("2 h", com.teacher.gradebook.data.formatHours(2.0))
     }
 }
 
@@ -125,9 +136,22 @@ class LessonsFlowTest {
         // The circle moves a lesson on; the row opens a menu with the three statuses.
         rule.onNodeWithTag("status-${l[2].id}").performClick()
         assertEquals(LessonStatus.IN_PROGRESS, cls("2BAC 1").status(l[2].id))
+        // Tap a lesson: status, date and time spent.
         rule.onNodeWithTag("lesson-${l[3].id}").performClick()
-        rule.onNodeWithTag("setStatus-TAUGHT").performClick()
+        rule.onNodeWithTag("option-TAUGHT").performClick()
+        rule.onNodeWithText("Mon 5 Oct 2026 (today)").assertExists()
+        rule.onNodeWithTag("pickDate").performClick()
+        rule.onNodeWithTag("dateOk").performClick()
+        rule.onNodeWithTag("hours-2").performClick()
+        rule.onNodeWithTag("hoursPlus").performClick()
+        rule.onNodeWithText("2.5 h").assertExists()
+        rule.onNodeWithTag("saveLesson").performClick()
         assertEquals(LessonStatus.TAUGHT, cls("2BAC 1").status(l[3].id))
+        assertEquals(2.5, cls("2BAC 1").hours[l[3].id]!!, 0.0)
+        rule.onNodeWithText("2.5 h").assertExists() // on the row
+        // Another date, set through the ViewModel (the calendar is the system's).
+        rule.runOnUiThread { vm.setLessonDetails(cls("2BAC 1").id, listOf(l[3].id), LessonStatus.TAUGHT, LocalDate.of(2026, 9, 28).toEpochDay(), 2.5) }
+        rule.onNodeWithText("28 Sep").assertExists()
 
         // Many at once: hold lesson 6, add everything before it, mark them all taught.
         rule.onNodeWithTag("lesson-${l[5].id}").performTouchInput { longClick() }
@@ -138,7 +162,13 @@ class LessonsFlowTest {
         rule.onNodeWithTag("lesson-${l[1].id}").performClick() // leave lesson 2 out
         rule.onNodeWithText("5 selected").assertExists()
         rule.onNodeWithTag("apply-TAUGHT").performClick()
+        rule.onNodeWithText("Mark 5 lessons as taught").assertExists()
+        rule.onNodeWithTag("setHours").performClick()
+        rule.onNodeWithTag("hours-1").performClick()
+        rule.onNodeWithTag("bulkSave").performClick()
         val c = cls("2BAC 1")
+        assertEquals(5.0, c.hoursOf(l), 0.0) // 1 h each, replacing the 2.5 h
+        assertEquals(LocalDate.of(2026, 10, 5).toEpochDay(), c.taught[l[3].id])
         assertEquals(listOf(0, 2, 3, 4, 5).map { l[it].id }.toSet(), c.taught.keys)
         assertEquals(LessonStatus.NOT_STARTED, c.status(l[1].id))
         assertTrue(c.ongoing.isEmpty())
@@ -149,13 +179,14 @@ class LessonsFlowTest {
         val u3 = Plans.bac2.units[2].lessons
         rule.onNodeWithText("${u3.size} selected").assertExists()
         rule.onNodeWithTag("apply-IN_PROGRESS").performClick()
+        rule.onNodeWithTag("bulkSave").performClick() // keeps the hours
         assertTrue(u3.all { cls("2BAC 1").status(it.id) == LessonStatus.IN_PROGRESS })
 
         // Reset (asks first).
         rule.onNodeWithTag("lessonsMenu").performClick()
         rule.onNodeWithText("Reset progress").performClick()
         rule.onNodeWithText("Reset").performClick()
-        assertTrue(cls("2BAC 1").taught.isEmpty() && cls("2BAC 1").ongoing.isEmpty())
+        assertTrue(cls("2BAC 1").taught.isEmpty() && cls("2BAC 1").ongoing.isEmpty() && cls("2BAC 1").hours.isEmpty())
 
         // Back to marks through the menu; the class menu shows the year plan.
         rule.onNodeWithContentDescription("Menu").performClick()
@@ -177,6 +208,7 @@ private fun sample() {
         return c.copy(
             taught = ls.take(taught).mapIndexed { i, l -> l.id to day - (taught - i) * 2 }.toMap(),
             ongoing = ls.drop(taught).take(ongoing).associate { it.id to day },
+            hours = ls.take(taught + ongoing).mapIndexed { i, l -> l.id to listOf(1.0, 2.0, 1.5, 2.0)[i % 4] }.toMap(),
         )
     }
     GradebookStore(dataFile()).save(Gradebook(listOf(
@@ -203,13 +235,19 @@ class LessonsScreenshotTest {
         rule.onNodeWithTag("overview-2BAC PC 1").performClick()
         shot("l3-class")
         val l = Plans.bac2.lessons
+        rule.onNodeWithTag("units").performScrollToNode(hasTestTag("lesson-${l[24].id}"))
         rule.onNodeWithTag("lesson-${l[24].id}").performTouchInput { longClick() }
         rule.onNodeWithTag("selectMenu").performClick()
         rule.onNodeWithText("Select everything before too").performClick()
         shot("l4-selecting")
         rule.onNodeWithTag("apply-TAUGHT").performClick()
+        rule.onNodeWithTag("setHours").performClick()
+        shot("l5-bulk")
+        rule.onNodeWithTag("bulkSave").performClick()
         rule.onNodeWithTag("lesson-${l[26].id}").performClick()
-        shot("l5-status-menu")
+        rule.onNodeWithTag("option-TAUGHT").performClick()
+        rule.onNodeWithTag("hours-2").performClick()
+        shot("l5b-lesson")
     }
 
     @Config(qualifiers = "+night")

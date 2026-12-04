@@ -68,7 +68,11 @@ class GradebookViewModel(app: Application) : AndroidViewModel(app) {
     fun setLessons(classId: String, lessonIds: Collection<String>, status: LessonStatus) =
         changeClass(classId) { it.withStatus(lessonIds, status, today()) }
 
-    fun resetLessons(classId: String) = changeClass(classId) { it.copy(taught = emptyMap(), ongoing = emptyMap()) }
+    /** Status, day (taught or started) and hours spent for one or many lessons. [hoursEach] null keeps the hours. */
+    fun setLessonDetails(classId: String, lessonIds: Collection<String>, status: LessonStatus, day: Long, hoursEach: Double?) =
+        changeClass(classId) { it.withDetails(lessonIds, status, day, hoursEach) }
+
+    fun resetLessons(classId: String) = changeClass(classId) { it.copy(taught = emptyMap(), ongoing = emptyMap(), hours = emptyMap()) }
 
     fun deleteClass(classId: String) = change { b -> b.copy(classes = b.classes.filterNot { it.id == classId }) }
 

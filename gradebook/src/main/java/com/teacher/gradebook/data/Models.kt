@@ -54,6 +54,8 @@ data class Classroom(
     val taught: Map<String, Long> = emptyMap(),
     /** Lesson id → day it was started, for lessons in progress. */
     val ongoing: Map<String, Long> = emptyMap(),
+    /** Lesson id → hours spent on it. */
+    val hours: Map<String, Double> = emptyMap(),
 ) {
     /** The year plan this class follows, if any. */
     val planId: String? get() = when (plan) {
@@ -85,6 +87,29 @@ data class Classroom(
             ongoing = ongoing - lessonIds.toSet(),
             taught = taught + lessonIds.filter { it !in taught }.associateWith { today },
         )
+    }
+
+    fun hoursOf(lessons: List<Lesson>) = lessons.sumOf { hours[it.id] ?: 0.0 }
+
+    /** The day a lesson was taught, or started if it is in progress. */
+    fun dayOf(lessonId: String): Long? = taught[lessonId] ?: ongoing[lessonId]
+
+    /**
+     * Sets the status of lessons, with the day it was taught (or started), and the hours spent on each
+     * (null keeps the hours as they are; 0 clears them).
+     */
+    fun withDetails(lessonIds: Collection<String>, status: LessonStatus, day: Long, hoursEach: Double?): Classroom {
+        val set = lessonIds.toSet()
+        val c = when (status) {
+            LessonStatus.NOT_STARTED -> copy(taught = taught - set, ongoing = ongoing - set)
+            LessonStatus.IN_PROGRESS -> copy(taught = taught - set, ongoing = ongoing + set.associateWith { day })
+            LessonStatus.TAUGHT -> copy(ongoing = ongoing - set, taught = taught + set.associateWith { day })
+        }
+        return when {
+            hoursEach == null -> c
+            hoursEach <= 0.0 -> c.copy(hours = c.hours - set)
+            else -> c.copy(hours = c.hours + set.associateWith { hoursEach })
+        }
     }
 
     fun marksFor(examId: String) = students.mapNotNull { it.mark(examId) }
@@ -129,6 +154,10 @@ fun guessPlan(name: String): String? {
     val m = Regex("""(?i)(?<![0-9])([12])\s*(?:st|nd|ère|ere|er|re|e|è)?\s*\.?\s*bac""").find(name) ?: return null
     return "bac" + m.groupValues[1]
 }
+
+/** 2.0 → "2 h", 1.5 → "1.5 h". */
+fun formatHours(h: Double): String =
+    (if (h % 1.0 == 0.0) h.toLong().toString() else String.format(Locale.US, "%.2f", h).trimEnd('0').trimEnd('.')) + " h"
 
 fun average(values: List<Double?>): Double? {
     val v = values.filterNotNull()
